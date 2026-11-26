@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Combine
 import Foundation
@@ -270,6 +271,9 @@ private final class GojoDictationService {
     var translatesToEnglish = false
     var usesVocabulary = true
     var vocabulary: [DictationVocabularyEntry] = []
+    var cleanupPromptsProvider: () throws -> DictationCleanupPrompts? = { nil }
+    var frontmostBundleIDProvider: () -> String? = { nil }
+    var cleanupPromptError: String?
     var cleanupEnabled = true
     var writingStyle = DictationWritingStyle.formal
     var selectedIntent = DictationSessionIntent.standard
@@ -535,6 +539,20 @@ private struct DictationMicrophoneDiagnosticServiceRegression {
         service.recognitionLanguage = .fixed("en")
         let english = try! service.planForTest()
         require(english.text.cleanup == .s1Mini(.formal), "Standard English must retain the existing explicit cleanup style")
+        service.cleanupPromptsProvider = { DictationCleanupPrompts(globalPrompt: "Keep global.", appPrompts: ["test.editor": "Keep API names."]) }
+        service.frontmostBundleIDProvider = { "test.editor" }
+        let customized = try! service.planForTest()
+        require(customized.text.cleanupInstructions == "Keep API names.", "plan builder uses the injected app override")
+        require(customized.text.cleanup == .s1Mini(.punctuated), "custom prompts use conversational conventions")
+        service.frontmostBundleIDProvider = { "other.editor" }
+        require(try! service.planForTest().text.cleanupInstructions == "Keep global.", "unmatched apps use global instructions")
+        require(customized.text.cleanupInstructions == "Keep API names.", "existing plans retain their prompt snapshot")
+        service.cleanupPromptsProvider = { throw CocoaError(.fileReadCorruptFile) }
+        require(try! service.planForTest().text.cleanup == .off, "invalid prompt sources select raw fallback")
+        require(service.cleanupPromptError != nil, "invalid prompt sources expose an error")
+        service.cleanupPromptsProvider = { nil }
+        require(try! service.planForTest().text.cleanup == .s1Mini(.formal), "missing prompt files restore the selected preset")
+        require(service.cleanupPromptError == nil, "a valid next session clears the prompt error")
         service.selectedIntent = .literal
         require(try! service.planForTest().text.cleanup == .off, "Literal must disable semantic cleanup")
         service.selectedIntent = .standard

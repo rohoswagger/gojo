@@ -251,12 +251,12 @@ private actor S1MiniLlamaRuntime {
         }
     }
 
-    func polish(_ transcript: String, style: DictationWritingStyle, modelURL: URL) throws -> String {
+    func polish(_ transcript: String, style: DictationWritingStyle, modelURL: URL, instructions: String = "") throws -> String {
         try Task.checkCancellation()
         try prepare(modelURL: modelURL)
         guard let context, let vocab else { throw S1MiniPolisherError.modelLoadFailed }
 
-        let prompt = S1MiniModel.prompt(transcript: transcript, style: style)
+        let prompt = S1MiniModel.prompt(transcript: transcript, style: style, instructions: instructions)
         let tokens = try tokenize(prompt, vocab: vocab)
         let maximumOutputTokens = min(512, max(96, transcript.utf8.count / 2))
         guard !tokens.isEmpty, tokens.count + maximumOutputTokens <= 2_048 else {
@@ -384,7 +384,7 @@ actor S1MiniDictationPolisher: DictationTextPolishing {
 
         let id = UUID()
         let task = Task<String, Error> { [runtime] in
-            try await runtime.polish(prepared.transcript, style: style, modelURL: modelURL)
+            try await runtime.polish(prepared.transcript, style: style, modelURL: modelURL, instructions: options.cleanupInstructions)
         }
         polishingTasks[id] = task
         defer { polishingTasks.removeValue(forKey: id) }

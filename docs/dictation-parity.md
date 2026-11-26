@@ -19,7 +19,7 @@ Gojo's requested voice mode keeps capture active, commits speech after a pause, 
 | Realtime preview | Completed text after stop | Supported Nova, Scribe, and Parakeet models | Missing; whole-buffer adapters |
 | Recognition | Cloud processing | Local and cloud models | Four local models and OpenRouter |
 | Cleanup | Fillers, grammar, punctuation, formatting, Backtrack | Task-specific AI modes; raw-text fallback | Optional local S1-mini, safe raw fallback |
-| Styles and app context | App/site categories and surrounding-text context | Per-mode app/site rules and optional selection/clipboard context | Three global styles; no app context |
+| Styles and app context | App/site categories and surrounding-text context | Per-mode app/site rules and optional selection/clipboard context | Editable global and per-app cleanup prompts; two fallback presets; no surrounding-text context |
 | Custom commands | Command Mode and Transforms beta | Super formatting commands and Custom modes | Missing |
 | Vocabulary and snippets | Dictionary, learned spelling, formatted snippets | Vocabulary hints and deterministic replacements | Deterministic Unicode-aware replacements, 250 entries |
 | Languages | 100+, detection per session | Model-dependent; translation options | Parakeet v3 multilingual; Whisper hardcodes English |
@@ -65,7 +65,7 @@ Deterministic tests cover pause timing at 16, 44.1, and 48 kHz, silence suppress
 
 ## Work still needed for broader parity
 
-The immediate continuous dictation loop is implemented. Broader macOS parity remains open for custom shortcuts, app-specific styles and context, commands and custom instructions, history and retry, selectable input devices and disconnect recovery, user-facing language/translation controls, realtime preview, and broader screen-reader and keyboard auditing of the floating controls. Those are separate features that need acceptance tests. Mobile, meeting transcription, account sync, billing, and enterprise administration are outside this change.
+The immediate continuous dictation loop is implemented. Broader macOS parity remains open for custom shortcuts, surrounding-text context, history and retry, selectable input devices and disconnect recovery, user-facing language/translation controls, realtime preview, and broader screen-reader and keyboard auditing of the floating controls. Those are separate features that need acceptance tests. Mobile, meeting transcription, account sync, billing, and enterprise administration are outside this change.
 
 ## Decisions from poteto mode
 
@@ -78,3 +78,7 @@ The immediate continuous dictation loop is implemented. Broader macOS parity rem
 - Sequence Work into Verifiable Units preserved the baseline, then checked segmentation, controller behavior, integration, and the live boundary.
 - Test Behavior, Not Implementation used literal inserted text, forced inference delays, and real sample boundaries.
 - Prove It Works required a real build and UI inspection, reproduced reviewer findings, and labeled unauthorized live insertion as unverified.
+
+## Developer cleanup prompts
+
+Local JSON instructions and a copyable coding-agent prompt now control cleanup. Per-app overrides use the app focused at session start. See [configuration and verification](dictation-customization.md). Scripts are outside this scope.

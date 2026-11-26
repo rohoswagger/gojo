@@ -263,6 +263,9 @@ final class GojoDictationService: ObservableObject {
     @Published private(set) var isPreparingTranscriber = false
     @Published private(set) var openRouterAPIKeyHint: String?
     @Published private(set) var cleanupEnabled: Bool
+    private let cleanupPromptsProvider: () throws -> DictationCleanupPrompts? = { try DictationCleanupPrompts.load() }
+    private let frontmostBundleIDProvider: () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
+    @Published private(set) var cleanupPromptError: String?
     @Published private(set) var writingStyle: DictationWritingStyle
     @Published private(set) var vocabulary: [DictationVocabularyEntry]
     @Published private(set) var learnsCorrections: Bool
@@ -355,9 +358,10 @@ final class GojoDictationService: ObservableObject {
             forKey: DictationOpenRouterSettings.polishingEnabledDefaultsKey
         ) as? Bool ?? false
         cleanupEnabled = savedCleanupEnabled
-        writingStyle = DictationWritingStyle(
+        let savedWritingStyle = DictationWritingStyle(
             rawValue: UserDefaults.standard.string(forKey: DictationWritingStyle.defaultsKey) ?? ""
         ) ?? .punctuated
+        writingStyle = savedWritingStyle == .casual ? .punctuated : savedWritingStyle
         vocabulary = DictationVocabularyPolicy.load()
         learnsCorrections = UserDefaults.standard.object(
             forKey: DictationCorrectionLearningPolicy.defaultsKey
@@ -1254,14 +1258,24 @@ final class GojoDictationService: ObservableObject {
         case .local(let request): englishOutput = request.language == .fixed("en") || request.translateToEnglish
         case .openRouter: englishOutput = false
         }
-        let cleanup: DictationCleanupPolicy = cleanupEnabled && englishOutput ? .s1Mini(writingStyle) : .off
+        var instructions = ""
+        var promptValid = true
+        do {
+            instructions = try cleanupPromptsProvider()?.instructions(for: frontmostBundleIDProvider()) ?? ""
+            cleanupPromptError = nil
+        } catch {
+            promptValid = false
+            cleanupPromptError = "Gojo could not read cleanup-prompts.json. Dictation will use the raw transcript. \(error.localizedDescription)"
+        }
+        let style: DictationWritingStyle = instructions.isEmpty ? writingStyle : .punctuated
+        let cleanup: DictationCleanupPolicy = cleanupEnabled && englishOutput && promptValid ? .s1Mini(style) : .off
         let targetPolicy: DictationTargetPolicy
         if case .practice = purpose { targetPolicy = .fixed }
         else { targetPolicy = mode == .continuous ? .followFocus : .fixed }
         return DictationSessionPlan(mode: mode, pauseDuration: DictationPauseDuration.saved().seconds,
             targetPolicy: targetPolicy, purpose: purpose, recognition: recognition,
             text: DictationTextOptions(intent: selectedIntent, commands: spokenCommandMode, commandLanguage: commandLanguage,
-                vocabulary: usesVocabulary ? vocabulary : [], cleanup: cleanup),
+                vocabulary: usesVocabulary ? vocabulary : [], cleanup: cleanup, cleanupInstructions: instructions),
             capture: DictationCaptureConfiguration(input: selectedInput, adaptiveSpeech: adaptiveSpeech, previewEnabled: previewEnabled),
             cuesEnabled: cuesEnabled, learnsCorrections: learnsCorrections)
     }
@@ -1418,6 +1432,41 @@ final class GojoDictationService: ObservableObject {
                     await modelResidency.release(lease)
                 }
             )
+        }
+    }
+
+    func editCleanupPrompts() {
+        do {
+            try DictationCleanupPrompts.createIfNeeded()
+            guard NSWorkspace.shared.open(DictationCleanupPrompts.fileURL) else {
+                throw CocoaError(.fileReadUnsupportedScheme)
+            }
+            cleanupPromptError = nil
+        } catch {
+            cleanupPromptError = "Gojo could not open the cleanup prompt file. \(error.localizedDescription)"
+        }
+    }
+
+    func copyCleanupAgentPrompt() {
+        do {
+            try DictationCleanupPrompts.createIfNeeded()
+            let prompt = """
+            Edit my Gojo dictation cleanup configuration at:
+            \(DictationCleanupPrompts.fileURL.path)
+
+            Keep valid JSON with globalPrompt (string) and appPrompts (object mapping macOS bundle IDs to instruction strings).
+            App prompts replace the global prompt. An empty app prompt uses the selected preset.
+            Example bundle ID: com.apple.Terminal. Preserve other app overrides.
+            These are instructions for an English transcript cleanup model, not executable code.
+            Preserve meaning, identifiers, paths, numbers, and negations. Return only the cleaned transcript.
+            Gojo reads this file when dictation starts. Invalid JSON falls back to the raw transcript.
+            Ask me which writing rules I want, then edit the file.
+            """
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(prompt, forType: .string)
+            cleanupPromptError = nil
+        } catch {
+            cleanupPromptError = "Gojo could not create the cleanup prompt file. \(error.localizedDescription)"
         }
     }
 

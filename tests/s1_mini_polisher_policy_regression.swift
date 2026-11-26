@@ -133,8 +133,9 @@ actor S1MiniModelStore {
 }
 
 actor S1MiniLlamaRuntime {
-    func polish(_ transcript: String, style: DictationWritingStyle, modelURL: URL) async throws -> String {
-        try await RuntimeProbe.shared.infer()
+    func polish(_ transcript: String, style: DictationWritingStyle, modelURL: URL, instructions: String = "") async throws -> String {
+        await RuntimeProbe.shared.record("instructions:" + instructions)
+        return try await RuntimeProbe.shared.infer()
     }
 
     func prepare(modelURL: URL) async throws {
@@ -167,7 +168,7 @@ struct S1MiniPolisherPolicyRegression {
         }
         defer { deadline.cancel() }
         let probe = RuntimeProbe.shared
-        let options = DictationTextOptions(commands: .punctuation, cleanup: .s1Mini(.punctuated))
+        let options = DictationTextOptions(commands: .punctuation, cleanup: .s1Mini(.punctuated), cleanupInstructions: "Preserve API names.")
 
         await probe.reset()
         let disabled = S1MiniDictationPolisher()
@@ -189,6 +190,7 @@ struct S1MiniPolisherPolicyRegression {
         await probe.reset()
         await probe.configure(output: "Hello comma World period")
         let safe = try await S1MiniDictationPolisher().polish("hello comma world period", options: options)
+        require(await probe.snapshot().contains("instructions:Preserve API names."), "production polisher forwards the frozen custom prompt")
         require(safe == "Hello, World.", "production polish accepts safe semantic cleanup before command rendering")
 
         await probe.reset()

@@ -1733,8 +1733,18 @@ struct DictationSettings: View {
                 .padding(.vertical, 3)
 
                 if dictation.cleanupEnabled {
-                    Picker("Style", selection: writingStyleBinding) {
-                        ForEach(DictationWritingStyle.allCases) { style in
+                    HStack {
+                        Button("Edit cleanup prompt…") { dictation.editCleanupPrompts() }
+                        Button("Copy prompt for coding agent") { dictation.copyCleanupAgentPrompt() }
+                    }
+                    Text("Edit global instructions and overrides keyed by app bundle ID. Changes apply when dictation starts. Custom instructions take priority over presets.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if let error = dictation.cleanupPromptError {
+                        Text(error).font(.caption).foregroundStyle(.red)
+                    }
+                    Picker("Fallback preset", selection: writingStyleBinding) {
+                        ForEach([DictationWritingStyle.punctuated, .formal]) { style in
                             Text(style.label).tag(style)
                         }
                     }

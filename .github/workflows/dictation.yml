@@ -1,0 +1,44 @@
+name: Dictation
+
+on:
+  pull_request:
+    paths:
+      - 'Gojo/**'
+      - 'GojoXPCHelper/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'Makefile'
+      - '.github/workflows/dictation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'Gojo/**'
+      - 'GojoXPCHelper/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'Makefile'
+      - '.github/workflows/dictation.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: dictation-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  regression:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check architecture
+        run: test "$(uname -m)" = arm64
+      - name: Run deterministic dictation regressions
+        run: |
+          set -o pipefail
+          make test-dictation 2>&1 | tee dictation-regressions.log
+      - name: Upload regression log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dictation-regressions
+          path: dictation-regressions.log

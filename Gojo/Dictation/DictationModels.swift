@@ -189,6 +189,56 @@ struct DictationAudioPolicy: Equatable, Sendable {
     }
 }
 
+struct DictationCleanupPrompts: Codable, Sendable {
+    static let maximumPromptBytes = 2_048
+
+    enum ValidationError: LocalizedError {
+        case promptTooLong
+
+        var errorDescription: String? {
+            "Each cleanup prompt must use at most 2,048 UTF-8 bytes. Shorten the prompt and start dictation again."
+        }
+    }
+
+    var globalPrompt: String
+    var appPrompts: [String: String]
+
+    func instructions(for bundleID: String?) -> String {
+        let prompt = bundleID.flatMap { appPrompts[$0] } ?? globalPrompt
+        return prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static var fileURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Gojo/Dictation/cleanup-prompts.json")
+    }
+
+    static func load(from url: URL = fileURL) throws -> Self? {
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        let data = try file.read(upToCount: 65_537) ?? Data()
+        guard data.count <= 65_536 else {
+            throw CocoaError(.fileReadTooLarge)
+        }
+        let configuration = try JSONDecoder().decode(Self.self, from: data)
+        guard configuration.globalPrompt.utf8.count <= maximumPromptBytes,
+              configuration.appPrompts.values.allSatisfy({ $0.utf8.count <= maximumPromptBytes }) else {
+            throw ValidationError.promptTooLong
+        }
+        return configuration
+    }
+
+    static func createIfNeeded(at url: URL = fileURL) throws {
+        guard !FileManager.default.fileExists(atPath: url.path) else { return }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let data = try encoder.encode(Self(globalPrompt: "", appPrompts: [:]))
+        try data.write(to: url, options: .withoutOverwriting)
+    }
+}
+
 enum DictationWritingStyle: String, CaseIterable, Identifiable, Sendable {
     case casual
     case punctuated
@@ -557,9 +607,12 @@ enum S1MiniModel {
 
     static let systemPrompt = "You are a text normalizer for speech-to-text transcripts. The input begins with a control line specifying the styling, structure, and context settings; clean the transcript to match those settings and output only the cleaned text."
 
-    static func prompt(transcript: String, style: DictationWritingStyle) -> String {
-        "<|im_start|>system\n"
+    static func prompt(transcript: String, style: DictationWritingStyle, instructions: String = "") -> String {
+        let safeInstructions = instructions.replacingOccurrences(of: "<|", with: "< |")
+            .replacingOccurrences(of: "|>", with: "| >")
+        return "<|im_start|>system\n"
             + systemPrompt
+            + (safeInstructions.isEmpty ? "" : "\nUser cleanup instructions override default styling and structure:\n" + safeInstructions)
             + "<|im_end|>\n<|im_start|>user\n"
             + "[Styling: \(style.s1MiniStyle)] [Structure: prose] [Context: general]\n"
             + transcript

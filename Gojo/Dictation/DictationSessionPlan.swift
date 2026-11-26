@@ -182,14 +182,17 @@ struct DictationTextOptions: Equatable, Sendable {
     let commandLanguage: DictationCommandLanguage
     let vocabulary: [DictationVocabularyEntry]
     let cleanup: DictationCleanupPolicy
+    let cleanupInstructions: String
 
     init(
         intent: DictationSessionIntent = .standard,
         commands: DictationSpokenCommandMode = .off,
         commandLanguage: DictationCommandLanguage = .english,
         vocabulary: [DictationVocabularyEntry] = [],
-        cleanup: DictationCleanupPolicy = .off
+        cleanup: DictationCleanupPolicy = .off,
+        cleanupInstructions: String = ""
     ) {
+        self.cleanupInstructions = cleanupInstructions
         self.intent = intent
         self.commands = intent == .literal ? .off : commands
         self.commandLanguage = commandLanguage

@@ -7,10 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.8.2] — 2026-11-04
+## [1.8.2] — 2026-12-02
+
+### Added
+
+- Editable local cleanup prompts, with global instructions and overrides for each app.
+- A coding-agent prompt that helps you edit your dictation configuration.
+- Automated dictation regression checks in CI.
 
 ### Changed
 
+- Conversational and Formal remain as fallback presets when no custom instructions apply.
 - Dictation now inserts text where your caret is when the transcript is ready. You can click into a different field while you speak. If no text field has the caret, the transcript is saved for copying.
 - While you dictate, the dictation panel moves to the display that has your mouse pointer.
 

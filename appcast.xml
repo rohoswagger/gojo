@@ -6,6 +6,27 @@
     <description>Most recent changes to Gojo, with download links.</description>
     <language>en</language>
     <item>
+      <title>Version 1.8.2</title>
+      <pubDate>Wed, 09 Dec 2026 02:53:32 +0000</pubDate>
+      <sparkle:version>1796274469</sparkle:version>
+      <sparkle:shortVersionString>1.8.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+<h4>Added</h4>
+<ul><li>Editable local cleanup prompts, with global instructions and overrides for each app.</li><li>A coding-agent prompt that helps you edit your dictation configuration.</li><li>Automated dictation regression checks in CI.</li></ul>
+<h4>Changed</h4>
+<ul><li>Conversational and Formal remain as fallback presets when no custom instructions apply.</li><li>Dictation now inserts text where your caret is when the transcript is ready. You can click into a different field while you speak. If no text field has the caret, the transcript is saved for copying.</li><li>While you dictate, the dictation panel moves to the display that has your mouse pointer.</li></ul>
+<h4>Fixed</h4>
+<ul><li>Dictation inserts text again in Chromium and Electron apps such as browsers, Slack, VS Code and T3 Code. When a field ignores direct text insertion, Gojo pastes the transcript and confirms it landed. Text that cannot be confirmed is saved for copying instead of being reported as delivered.</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://downloads.trygojo.com/Gojo-1.8.2.dmg"
+        sparkle:edSignature="8lqL1KXv3Ql4QNpkdFfeFMZv1AEDZbrWbldI1crz4UJ9pD+WliZXbivH/dfKljmtSiW2BQ1uS3DQlEYFObxEDw=="
+        length="18197578"
+        type="application/octet-stream" />
+    </item>
+
+    <item>
       <title>Version 1.8.1</title>
       <pubDate>Mon, 02 Nov 2026 22:52:19 +0000</pubDate>
       <sparkle:version>1793659788</sparkle:version>
